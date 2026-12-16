@@ -188,12 +188,11 @@ transcribe() {
     | jq -r '.text // empty' | sed 's/^ //'
 }
 
-polish_prompt() {
-  printf '%s' "Fix any obvious spelling, grammar, or transcription errors in this dictated text. Do NOT rephrase, restructure sentences, or change the tone. Preserve the original wording as much as possible. Only fix things that are clearly wrong. Return ONLY the corrected text, no explanations:"
+polish_system_prompt() {
+  printf '%s' "Fix any obvious spelling, grammar, or transcription errors in this dictated text. Do NOT rephrase, restructure sentences, or change the tone. Preserve the original wording as much as possible. Only fix things that are clearly wrong. Return ONLY the corrected text, no explanations."
   if [ -n "$VOCABULARY" ]; then
-    printf '\n\nNames and terms to spell exactly when they are spoken: %s. Do not add any of them if they were not said.' "$VOCABULARY"
+    printf ' Preferred spelling for names and terms (replace misheard similar-sounding words): %s. Never add a term that was not spoken.' "$VOCABULARY"
   fi
-  printf '\n\n%s' "$1"
 }
 
 clean_polish() {
@@ -203,8 +202,8 @@ clean_polish() {
 # Fastest option: gpt-oss-20b on Groq (same key as transcription)
 polish_with_groq() {
   local body response
-  body=$(jq -n --arg t "$(polish_prompt "$1")" \
-    '{model: "openai/gpt-oss-20b", reasoning_effort: "low", max_completion_tokens: 2048, messages: [{role: "user", content: $t}]}')
+  body=$(jq -n --arg s "$(polish_system_prompt)" --arg u "$1" \
+    '{model: "openai/gpt-oss-20b", reasoning_effort: "low", max_completion_tokens: 2048, messages: [{role: "system", content: $s}, {role: "user", content: $u}]}')
 
   response=$(curl -s --max-time 8 -X POST "https://api.groq.com/openai/v1/chat/completions" \
     -H "Authorization: Bearer $GROQ_API_KEY" \
@@ -217,7 +216,8 @@ polish_with_groq() {
 
 polish_with_gemini() {
   local body response
-  body=$(jq -n --arg t "$(polish_prompt "$1")" '{contents: [{parts: [{text: $t}]}]}')
+  body=$(jq -n --arg s "$(polish_system_prompt)" --arg u "$1" \
+    '{systemInstruction: {parts: [{text: $s}]}, contents: [{parts: [{text: $u}]}]}')
 
   response=$(curl -s --max-time 10 -X POST \
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent" \
