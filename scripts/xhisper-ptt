@@ -6,7 +6,7 @@ LOGFILE="/tmp/xhisper-gemini.log"
 RECORDING="/tmp/xhisper-gemini.wav"
 ALT_UP="/tmp/xhisper-gemini.alt-up"
 PTT_STARTED="/tmp/xhisper-gemini.ptt-started"
-HOLD_DELAY=0.25
+HOLD_DELAY=0.12
 
 recording() { pgrep -f "pw-record.*$RECORDING" > /dev/null; }
 
