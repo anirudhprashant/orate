@@ -148,6 +148,12 @@ cp /usr/local/share/xhisper/default_xhisperrc ~/.config/xhisper/xhisperrc
 On Omarchy there is an optional top-bar button and themed popup for the last
 dictation and history. See [`omarchy/`](omarchy/README.md).
 
+## Windows
+
+The same pipeline runs on Windows: [`windows/`](windows/README.md) has an
+installer that compiles a `SendInput` typer and an <kbd>Alt</kbd>+<kbd>Space</kbd>
+hotkey daemon, records with ffmpeg, and otherwise behaves like the Linux tool.
+
 ## Troubleshooting
 
 | Symptom | Fix |
