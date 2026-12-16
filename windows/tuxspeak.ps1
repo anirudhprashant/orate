@@ -238,12 +238,16 @@ function Process-Recording([string]$Path, [switch]$KeepFile) {
         if ($secs -gt [int](CfgVal 'longRecordingThreshold' 1000)) { $model = 'whisper-large-v3' }
         $raw = Invoke-Transcribe $Path $model
         Write-Log "raw transcription: [$raw]"
-        if ($raw) {
+        # Quiet rooms can squeak past the dB gate and come back as "." or a
+        # hallucinated fragment - only type things that contain actual words.
+        if ($raw -and ($raw -match '[\p{L}\p{N}]')) {
             $polished = Invoke-Polish $raw
             if (-not $polished) { $polished = $raw }
             Write-Log "polished: [$polished]"
             Type-Text $polished
             Save-History $polished $raw
+        } elseif ($raw) {
+            Write-Log "no words in transcription, cancelled: [$raw]"
         }
     } else {
         Write-Log 'silent recording, cancelled'
@@ -253,13 +257,22 @@ function Process-Recording([string]$Path, [switch]$KeepFile) {
 
 # ---- recording control ------------------------------------------------------
 
+# Erase a marker the hotkey daemon may already have typed (start failed).
+function Undo-Marker {
+    if (Claim-Marker) {
+        Start-Sleep -Milliseconds 200
+        $n = Read-MarkerCount
+        if ($n -gt 0 -and (Test-Path $Typer)) { & $Typer backspace $n }
+    }
+}
+
 function Start-Recording {
     if (Test-RecordingAlive) { Write-Log 'already recording'; return }
     if (Test-Path $PidFile) { Remove-Item $PidFile -Force -ErrorAction SilentlyContinue }
     Remove-Item $StopReq -Force -ErrorAction SilentlyContinue
 
     $device = Get-Device
-    if (-not $device) { Write-Log 'no audio capture device found'; return }
+    if (-not $device) { Write-Log 'no audio capture device found'; Undo-Marker; return }
     Write-Log "starting recording on '$device'"
 
     $psi = New-Object System.Diagnostics.ProcessStartInfo
@@ -271,23 +284,29 @@ function Start-Recording {
     $psi.RedirectStandardError = $true
     $psi.CreateNoWindow = $true
     try { $p = [Diagnostics.Process]::Start($psi) }
-    catch { Write-Log "ffmpeg start failed: $_"; return }
+    catch { Write-Log "ffmpeg start failed: $_"; Undo-Marker; return }
 
     # Give the Alt+Space chord time to release (parity with the Linux script).
     Start-Sleep -Milliseconds 250
     if ($p.HasExited) {
         $err = $p.StandardError.ReadToEnd()
         Write-Log "ffmpeg exited immediately: $err"
+        Undo-Marker
         return
     }
 
     [IO.File]::WriteAllText($PidFile, $p.Id.ToString())
-    [IO.File]::WriteAllText($MarkerActive, '')
-    [IO.File]::WriteAllText($MarkerCount, '0')
 
-    if (Test-Path $Typer) {
-        $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Marker))
-        & $Typer type-paced $b64 10 $MarkerCount $MarkerActive
+    # The hotkey daemon writes marker.active and types the marker itself at
+    # keypress (so it shows up before PowerShell even finishes starting);
+    # only set it up here when started directly from a terminal.
+    if (-not (Test-Path $MarkerActive)) {
+        [IO.File]::WriteAllText($MarkerActive, '')
+        [IO.File]::WriteAllText($MarkerCount, '0')
+        if (Test-Path $Typer) {
+            $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Marker))
+            & $Typer type-paced $b64 10 $MarkerCount $MarkerActive
+        }
     }
 
     # Wait until stopped; a stop request is a 'q' on ffmpeg's stdin so the

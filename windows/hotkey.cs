@@ -9,6 +9,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 
 static class Hotkey {
@@ -24,6 +25,7 @@ static class Hotkey {
         IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
 
     [DllImport("user32.dll")] static extern bool DestroyWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
     [DllImport("user32.dll")]
     static extern int GetMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
     [DllImport("user32.dll")] static extern bool TranslateMessage(ref MSG lpMsg);
@@ -49,6 +51,8 @@ static class Hotkey {
     static bool created;
     static readonly Mutex mutex = new Mutex(true, "Local\\TuxSpeakHotkey", out created);
     static string scriptPath;
+    static string tempDir, typerPath, pidFile, markerActive, markerCount;
+    static long startStamp;   // ticks of the last start request (debounce)
 
     static void Log(string s) {
         try {
@@ -75,6 +79,63 @@ static class Hotkey {
         } catch (Exception e) {
             Log("spawn failed: " + e.Message);
         }
+    }
+
+    static bool PidAlive() {
+        try {
+            if (!File.Exists(pidFile)) return false;
+            int pid;
+            if (!int.TryParse(File.ReadAllText(pidFile).Trim(), out pid)) return false;
+            Process p = Process.GetProcessById(pid);
+            bool alive = !p.HasExited;
+            p.Dispose();
+            return alive;
+        } catch { return false; }
+    }
+
+    // Fast start: the daemon is already running, so the marker state can be
+    // written at keypress and the marker typed as soon as the chord releases,
+    // while tuxspeak.ps1 (PowerShell cold start + ffmpeg device open) comes up
+    // in parallel. The script sees marker.active and skips its own setup.
+    static void DoStart() {
+        try {
+            Directory.CreateDirectory(tempDir);
+            File.WriteAllText(markerActive, "");
+            File.WriteAllText(markerCount, "0");
+        } catch (Exception e) { Log("marker setup failed: " + e.Message); }
+        Spawn();
+        Thread t = new Thread(delegate() {
+            // Wait for Alt+Space to come up before typing at the cursor.
+            for (int i = 0; i < 50; i++) {   // max 500 ms
+                bool held = (GetAsyncKeyState(0x12) & 0x8000) != 0 ||
+                            (GetAsyncKeyState(0x20) & 0x8000) != 0;
+                if (!held) break;
+                Thread.Sleep(10);
+            }
+            try {
+                // Keep in sync with $Marker in tuxspeak.ps1.
+                string b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes("(recording...)"));
+                ProcessStartInfo psi = new ProcessStartInfo();
+                psi.FileName = typerPath;
+                psi.Arguments = "type-paced " + b64 + " 10 \"" + markerCount + "\" \"" + markerActive + "\"";
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                Process.Start(psi);
+            } catch (Exception e) { Log("marker typing failed: " + e.Message); }
+        });
+        t.IsBackground = true;
+        t.Start();
+        Log("start requested (fast marker)");
+    }
+
+    static void OnHotkey() {
+        if (PidAlive()) { Spawn(); return; }   // recording -> stop
+        // A start is already in flight (script not up yet): ignore the press
+        // instead of spawning a second recorder.
+        long now = DateTime.UtcNow.Ticks;
+        if (startStamp != 0 && now - startStamp < TimeSpan.TicksPerSecond * 3) return;
+        startStamp = now;
+        DoStart();
     }
 
     static uint ParseKey(string t) {
@@ -116,9 +177,17 @@ static class Hotkey {
 
         string dir = Path.GetDirectoryName(Assembly.GetEntryAssembly().Location);
         scriptPath = Path.Combine(dir, "tuxspeak.ps1");
+        typerPath = Path.Combine(dir, "tuxspeak-type.exe");
+        tempDir = Path.Combine(Path.GetTempPath(), "tuxspeak");
+        pidFile = Path.Combine(tempDir, "recording.pid");
+        markerActive = Path.Combine(tempDir, "marker.active");
+        markerCount = Path.Combine(tempDir, "marker.count");
         string combo = "Alt+Space";
         if (args.Length > 0 && args[0].Length > 0) combo = args[0];
         if (args.Length > 1 && args[1].Length > 0) scriptPath = args[1];
+
+        // Test hook: run one start cycle without registering the hotkey.
+        if (combo == "--test-start") { DoStart(); Thread.Sleep(500); return 0; }
 
         uint mods = MOD_NOREPEAT;
         uint vk = 0;
@@ -149,7 +218,7 @@ static class Hotkey {
 
         MSG msg;
         while (GetMessage(out msg, IntPtr.Zero, 0, 0) > 0) {
-            if (msg.message == WM_HOTKEY) Spawn();
+            if (msg.message == WM_HOTKEY) OnHotkey();
             TranslateMessage(ref msg);
             DispatchMessage(ref msg);
         }
