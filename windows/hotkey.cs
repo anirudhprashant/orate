@@ -117,7 +117,7 @@ static class Hotkey {
                 string b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes("(recording...)"));
                 ProcessStartInfo psi = new ProcessStartInfo();
                 psi.FileName = typerPath;
-                psi.Arguments = "type-paced " + b64 + " 10 \"" + markerCount + "\" \"" + markerActive + "\"";
+                psi.Arguments = "type-paced " + b64 + " 0 \"" + markerCount + "\" \"" + markerActive + "\"";
                 psi.UseShellExecute = false;
                 psi.CreateNoWindow = true;
                 Process.Start(psi);

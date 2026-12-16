@@ -50,6 +50,8 @@ static class TuxType {
     [DllImport("user32.dll", SetLastError = true)]
     static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
 
+    [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint uPeriod);
+
     [DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr hWndNewOwner);
     [DllImport("user32.dll")] static extern bool CloseClipboard();
     [DllImport("user32.dll")] static extern bool EmptyClipboard();
@@ -71,16 +73,16 @@ static class TuxType {
         SendInput(1, a, InputSize());
     }
 
-    // Timings mirror the Linux xhispertool: 2ms before, 8ms down, 2ms up.
+    // Nearly unpaced: SendInput queues the events in order and the app
+    // processes them in sequence, so a run lands in one burst. The only gap
+    // is around Shift: apps that detect chords by timing (Firefox drops
+    // zero-delay modifier chords) need to see the modifier first. The 1ms
+    // sleeps need timeBeginPeriod(1) or Windows rounds them up to ~15.6ms.
     static void TapKey(ushort vk, bool shift) {
-        if (shift) Send(VK_LSHIFT, false);
-        Thread.Sleep(2);
+        if (shift) { Send(VK_LSHIFT, false); Thread.Sleep(1); }
         Send(vk, false);
-        Thread.Sleep(8);
         Send(vk, true);
-        Thread.Sleep(2);
-        if (shift) Send(VK_LSHIFT, true);
-        Thread.Sleep(2);
+        if (shift) { Thread.Sleep(1); Send(VK_LSHIFT, true); }
     }
 
     // Ctrl+V with the same pacing as the Linux do_paste().
@@ -153,22 +155,35 @@ static class TuxType {
         }
     }
 
-    // Runs of printable ASCII go as key events, anything else via clipboard+Ctrl+V.
-    // delay1 = ms before the first Unicode paste, delay2 = ms between pastes.
+    // Runs of printable ASCII go as key events, non-ASCII runs are pasted
+    // from the clipboard in one go. delay1 = ms before the first paste,
+    // delay2 = ms between pastes.
     static void TypeText(string text, int delay1, int delay2) {
         StringBuilder run = new StringBuilder();
+        StringBuilder nrun = new StringBuilder();
         bool anyPaste = false;
         foreach (char ch in text) {
             if (ch == '\r') continue;
             ushort vk; bool shift;
-            if (ch < 128 && MapChar(ch, out vk, out shift)) { run.Append(ch); continue; }
-            FlushRun(run);
-            SetClip(ch.ToString());
-            Thread.Sleep(anyPaste ? delay2 : delay1);
-            anyPaste = true;
-            PasteV();
+            if (ch < 128 && MapChar(ch, out vk, out shift)) {
+                FlushPaste(nrun, ref anyPaste, delay1, delay2);
+                run.Append(ch);
+            } else {
+                FlushRun(run);
+                nrun.Append(ch);
+            }
         }
         FlushRun(run);
+        FlushPaste(nrun, ref anyPaste, delay1, delay2);
+    }
+
+    static void FlushPaste(StringBuilder nrun, ref bool anyPaste, int delay1, int delay2) {
+        if (nrun.Length == 0) return;
+        SetClip(nrun.ToString());
+        Thread.Sleep(anyPaste ? delay2 : delay1);
+        anyPaste = true;
+        PasteV();
+        nrun.Length = 0;
     }
 
     static void FlushRun(StringBuilder run) {
@@ -182,6 +197,8 @@ static class TuxType {
 
     // Marker typing: one char at a time, count written per char, stops when
     // the active file is gone (mirrors type_marker_slow in the Linux script).
+    // delayMs is 0 in practice; the per-char active-file check stays because
+    // a stop racing the marker must stop the typing.
     static void TypePaced(string text, int delayMs, string countFile, string activeFile) {
         int n = 0;
         foreach (char ch in text) {
@@ -190,22 +207,20 @@ static class TuxType {
             if (MapChar(ch, out vk, out shift)) TapKey(vk, shift);
             n++;
             File.WriteAllText(countFile, n.ToString());
-            Thread.Sleep(delayMs);
+            if (delayMs > 0) Thread.Sleep(delayMs);
         }
     }
 
     static void Backspace(int n) {
         for (int i = 0; i < n; i++) {
             Send(VK_BACK, false);
-            Thread.Sleep(8);
             Send(VK_BACK, true);
-            Thread.Sleep(2);
-            Thread.Sleep(5);
         }
     }
 
     static int Main(string[] args) {
         try {
+            timeBeginPeriod(1);   // make the 1ms shift gaps real, not ~15.6ms
             if (args.Length == 0) { Console.Error.WriteLine(usage()); return 1; }
             string cmd = args[0];
             if (cmd == "type" && args.Length >= 3 && args[1] == "--b64") {

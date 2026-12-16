@@ -305,7 +305,7 @@ function Start-Recording {
         [IO.File]::WriteAllText($MarkerCount, '0')
         if (Test-Path $Typer) {
             $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Marker))
-            & $Typer type-paced $b64 10 $MarkerCount $MarkerActive
+            & $Typer type-paced $b64 0 $MarkerCount $MarkerActive
         }
     }
 
@@ -355,7 +355,7 @@ function Stop-And-Process {
         Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
         Write-Log "ffmpeg did not stop gracefully (pid $n)"
     }
-    Start-Sleep -Milliseconds 300
+    Start-Sleep -Milliseconds 100
 
     if ($claimed) {
         Start-Sleep -Milliseconds 200
