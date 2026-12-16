@@ -67,6 +67,7 @@ flowchart LR
 - **Stop with a tap of Alt.** Alt+Space starts recording, then tap Alt on its own (or press Alt+Space again) to stop.
 - **Or hold Alt to talk.** Hold Alt briefly to record, let go to stop (Hyprland setup below). Clips under about 0.6s are discarded.
 - **Instant on-screen indicator.** A red dot with “Recording” appears immediately in the Omarchy shell OSD while recording, and closes when you stop — nothing is typed into the focused app.
+- **Your words stay yours.** Add names and product terms to `~/.config/xhisper/vocabulary.txt` (one per line); they go into the Whisper prompt and the polish prompt so “Latitude” and “Riptide” stop coming back as “latency” and “duplex”.
 - **Every dictation is saved**, raw and polished, with a timestamp.
 - **Long recordings** switch automatically to the larger Whisper model.
 

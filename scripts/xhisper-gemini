@@ -47,6 +47,15 @@ if [ -f "$CONFIG_FILE" ]; then
   done < "$CONFIG_FILE"
 fi
 
+# Personal vocabulary (one name/term per line, # comments allowed). Included in
+# the Whisper transcription prompt and the polish prompt so frequently used
+# names and products are spelled the way I say them.
+VOCAB_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/xhisper/vocabulary.txt"
+VOCABULARY=""
+if [ -f "$VOCAB_FILE" ]; then
+  VOCABULARY=$(grep -v '^[[:space:]]*#' "$VOCAB_FILE" | sed '/^[[:space:]]*$/d' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | awk 'BEGIN { sep = "" } { printf "%s%s", sep, $0; sep = ", " }')
+fi
+
 # Auto-start daemon if not running
 if ! pgrep -x xhispertoold > /dev/null; then
     echo "DEBUG: Starting xhispertoold daemon" >> "$LOGFILE"
@@ -157,6 +166,14 @@ save_to_history() {
   } >> "$HISTORY_FILE"
 }
 
+transcription_prompt_with_vocab() {
+  local prompt="$transcription_prompt"
+  if [ -n "$VOCABULARY" ]; then
+    prompt="${prompt:+$prompt }Glossary of names and terms: ${VOCABULARY}."
+  fi
+  printf '%s' "$prompt"
+}
+
 transcribe() {
   local recording="$1"
   local model="whisper-large-v3-turbo"
@@ -167,12 +184,16 @@ transcribe() {
     -H "Content-Type: multipart/form-data" \
     -F "file=@$recording" \
     -F "model=$model" \
-    -F "prompt=$transcription_prompt" \
+    -F "prompt=$(transcription_prompt_with_vocab)" \
     | jq -r '.text // empty' | sed 's/^ //'
 }
 
 polish_prompt() {
-  printf '%s\n\n%s' "Fix any obvious spelling, grammar, or transcription errors in this dictated text. Do NOT rephrase, restructure sentences, or change the tone. Preserve the original wording as much as possible. Only fix things that are clearly wrong. Return ONLY the corrected text, no explanations:" "$1"
+  printf '%s' "Fix any obvious spelling, grammar, or transcription errors in this dictated text. Do NOT rephrase, restructure sentences, or change the tone. Preserve the original wording as much as possible. Only fix things that are clearly wrong. Return ONLY the corrected text, no explanations:"
+  if [ -n "$VOCABULARY" ]; then
+    printf '\n\nNames and terms to spell exactly when they are spoken: %s. Do not add any of them if they were not said.' "$VOCABULARY"
+  fi
+  printf '\n\n%s' "$1"
 }
 
 clean_polish() {
