@@ -160,30 +160,36 @@ void type_char(unsigned char c) {
 
     uint16_t keycode = kdef & 0xffff;
 
+    // One short hold and release per character (~500 chars/s). Each character
+    // is 4 evdev events (6-8 with shift); every reader of the uinput device
+    // gets a 128-event kernel ring (about 24-32 characters). Typing faster
+    // than the compositor drains that ring overflows it as soon as Hyprland is
+    // busy for a few ms, and whole chunks of the transcript are silently
+    // dropped. 1ms down + 1ms up gives the compositor ~50ms of slack while a
+    // long sentence still lands in under a second.
     if (kdef & FLAG_UPPERCASE) {
         emit(EV_KEY, KEY_LEFTSHIFT, 1);
         emit(EV_SYN, SYN_REPORT, 0);
-        usleep(2000);
     }
 
     emit(EV_KEY, keycode, 1);
     emit(EV_SYN, SYN_REPORT, 0);
-    usleep(8000);
-
+    usleep(1000);
     emit(EV_KEY, keycode, 0);
     emit(EV_SYN, SYN_REPORT, 0);
-    usleep(2000);
 
     if (kdef & FLAG_UPPERCASE) {
         emit(EV_KEY, KEY_LEFTSHIFT, 0);
         emit(EV_SYN, SYN_REPORT, 0);
     }
+    usleep(1000);
 }
 
 void do_backspace() {
+    // Erasing is a handful of backspaces (2 events each), far under the
+    // 128-event ring, so no pacing is needed.
     emit(EV_KEY, KEY_BACKSPACE, 1);
     emit(EV_SYN, SYN_REPORT, 0);
-    usleep(8000);
     emit(EV_KEY, KEY_BACKSPACE, 0);
     emit(EV_SYN, SYN_REPORT, 0);
 }
