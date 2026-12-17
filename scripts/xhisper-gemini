@@ -17,6 +17,14 @@ LOGFILE="/tmp/xhisper-gemini.log"
 HISTORY_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/xhisper/history.txt"
 PROCESS_PATTERN="pw-record.*$RECORDING"
 
+# Prefer the user-local build: /usr/local/bin may still hold the old
+# burst-typing daemon that drops chunks on long dictations, and autostart PATH
+# order can vary between shells and systemd.
+XHISPERTOOL="$HOME/.local/bin/xhispertool"
+[ -x "$XHISPERTOOL" ] || XHISPERTOOL="xhispertool"
+XHISPERTOOLD="$HOME/.local/bin/xhispertoold"
+[ -e "$XHISPERTOOLD" ] || XHISPERTOOLD="xhispertoold"
+
 # Ensure history directory and file exist
 mkdir -p "$(dirname "$HISTORY_FILE")"
 touch "$HISTORY_FILE"
@@ -59,7 +67,7 @@ fi
 # Auto-start daemon if not running
 if ! pgrep -x xhispertoold > /dev/null; then
     echo "DEBUG: Starting xhispertoold daemon" >> "$LOGFILE"
-    xhispertoold 2>> /tmp/xhispertoold.log &
+    "$XHISPERTOOLD" 2>> /tmp/xhispertoold.log &
     sleep 1  # Give daemon time to start
 
     if ! pgrep -x xhispertoold > /dev/null; then
@@ -72,7 +80,7 @@ if ! pgrep -x xhispertoold > /dev/null; then
 fi
 
 # Ensure xhispertool is installed
-if ! command -v xhispertool &> /dev/null; then
+if ! command -v "$XHISPERTOOL" &> /dev/null && [ ! -x "$XHISPERTOOL" ]; then
   echo "Error: xhispertool not found. Run 'sudo make install' in xhisper directory." >&2
   exit 1
 fi
@@ -90,9 +98,9 @@ fi
 # One call per run; falls back to one call per character for an xhispertool
 # build that only accepts a single character.
 type_run() {
-  xhispertool type "$1" 2>/dev/null && return 0
+  "$XHISPERTOOL" type "$1" 2>/dev/null && return 0
   local i
-  for ((i=0; i<${#1}; i++)); do xhispertool type "${1:$i:1}"; done
+  for ((i=0; i<${#1}; i++)); do "$XHISPERTOOL" type "${1:$i:1}"; done
 }
 
 # On-screen recording indicator via the Omarchy shell OSD: a red dot that
@@ -119,7 +127,7 @@ paste() {
     if [[ $code -ge 32 && $code -le 126 ]]; then
       if [ -n "$nrun" ]; then
         printf '%s' "$nrun" | $CLIP_COPY 2>/dev/null
-        xhispertool paste
+        "$XHISPERTOOL" paste
         sleep "$non_ascii_default_delay"
         nrun=""
       fi
@@ -132,7 +140,7 @@ paste() {
   if [ -n "$run" ]; then type_run "$run"; fi
   if [ -n "$nrun" ]; then
     printf '%s' "$nrun" | $CLIP_COPY 2>/dev/null
-    xhispertool paste
+    "$XHISPERTOOL" paste
     sleep "$non_ascii_default_delay"
   fi
 }
