@@ -1,16 +1,32 @@
 #!/bin/bash
-# xhisper-stop - bound to a lone Alt release; stops an active recording.
-# Hyprland doesn't fire this for the Alt released after an Alt+Space chord,
-# so any Alt tap that reaches here while recording is a real stop.
+# xhisper-stop - bound to a lone Alt release; stops a hold-to-talk recording.
+# Ignores the Alt release that belongs to an Alt+Space chord, so a quick
+# Alt+Space tap stays recording in toggle mode.
 
 LOGFILE="/tmp/xhisper-gemini.log"
 RECORDING="/tmp/xhisper-gemini.wav"
+ALT_UP="/tmp/xhisper-gemini.alt-up"
+ALT_DOWN="/tmp/xhisper-gemini.alt-down"
+CHORD_STARTED="/tmp/xhisper-gemini.chord-started"
 
-# Lets xhisper-ptt tell a tap from a hold
-touch /tmp/xhisper-gemini.alt-up
-rm -f /tmp/xhisper-gemini.ptt-started
+# Lets a pending xhisper-ptt tell a release happened
+touch "$ALT_UP"
+
+# True when the Alt+Space chord happened during the Alt hold that just ended
+chord_is_current_hold() {
+  [ -f "$CHORD_STARTED" ] || return 1
+  local c a
+  c=$(cat "$CHORD_STARTED" 2>/dev/null) || return 1
+  [ -n "$c" ] || return 1
+  a=$(cat "$ALT_DOWN" 2>/dev/null) || a=0
+  awk -v c="$c" -v a="$a" 'BEGIN { exit !(c + 0.15 >= a) }'
+}
 
 if pgrep -f "pw-record.*$RECORDING" > /dev/null; then
+  if chord_is_current_hold; then
+    echo "DEBUG: xhisper-stop: ignoring Alt release from Alt+Space chord" >> "$LOGFILE"
+    exit 0
+  fi
   echo "DEBUG: xhisper-stop stopping" >> "$LOGFILE"
   exec xhisper-gemini
 fi

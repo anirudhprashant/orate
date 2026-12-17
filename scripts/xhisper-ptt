@@ -5,27 +5,44 @@
 LOGFILE="/tmp/xhisper-gemini.log"
 RECORDING="/tmp/xhisper-gemini.wav"
 ALT_UP="/tmp/xhisper-gemini.alt-up"
+ALT_DOWN="/tmp/xhisper-gemini.alt-down"
 PTT_STARTED="/tmp/xhisper-gemini.ptt-started"
+CHORD_STARTED="/tmp/xhisper-gemini.chord-started"
 HOLD_DELAY=0.12
 
 recording() { pgrep -f "pw-record.*$RECORDING" > /dev/null; }
 
+# True when the latest Alt+Space chord belongs to this same Alt hold (allow a
+# little slack for script startup if Space raced ahead of this script).
+chord_is_current_hold() {
+  [ -f "$CHORD_STARTED" ] || return 1
+  local c a
+  c=$(cat "$CHORD_STARTED" 2>/dev/null) || return 1
+  [ -n "$c" ] || return 1
+  a=$(cat "$ALT_DOWN" 2>/dev/null) || a=0
+  awk -v c="$c" -v a="$a" 'BEGIN { exit !(c + 0.15 >= a) }'
+}
+
+date +%s.%N > "$ALT_DOWN"
 rm -f "$ALT_UP"
 sleep "$HOLD_DELAY"
 
-# Released already (a tap), or something else (Alt+Space) already started it
+# Released already (a tap), or an Alt+Space chord already started recording
 [ -e "$ALT_UP" ] && exit 0
+chord_is_current_hold && exit 0
 recording && exit 0
 
-# Lets xhisper-altspace know this recording came from the Alt hold, not a toggle
+# Hold-to-talk starts: clear any stale chord state and mark hold mode
+rm -f "$CHORD_STARTED"
 date +%s.%N > "$PTT_STARTED"
 echo "DEBUG: xhisper-ptt starting (Alt held)" >> "$LOGFILE"
 XHISPER_PTT=1 xhisper-gemini &
 START_PID=$!
 
-# Alt may have come up while the recorder was starting
+# Alt may have come up while the recorder was starting. Don't stop if Space
+# was pressed too and converted this to a locked toggle recording.
 sleep 0.15
-if [ -e "$ALT_UP" ] && recording; then
+if [ -e "$ALT_UP" ] && ! chord_is_current_hold && recording; then
   echo "DEBUG: xhisper-ptt: Alt released during start, stopping" >> "$LOGFILE"
   xhisper-gemini
 fi

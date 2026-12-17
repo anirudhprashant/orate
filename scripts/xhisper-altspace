@@ -1,19 +1,31 @@
 #!/bin/bash
 # xhisper-altspace - bound to Alt+Space (toggle dictation).
-# If you hold Alt a little before pressing Space, hold-to-talk (xhisper-ptt) has
-# already started recording. A plain toggle would then stop it straight away, so
-# treat that recording as the one Alt+Space was meant to start: keep it running
-# (stop it later with a lone Alt tap, as usual).
+# Alt+Space always means toggle:
+# - if a hold-to-talk recording has already started (Alt was held past the
+#   hold threshold before Space arrived), convert it to a locked toggle so
+#   releasing Alt doesn't stop it;
+# - if a toggle recording is active, stop it;
+# - otherwise start a toggle recording and mark that this Alt hold is a chord.
 
+LOGFILE="/tmp/xhisper-gemini.log"
+RECORDING="/tmp/xhisper-gemini.wav"
 PTT_STARTED="/tmp/xhisper-gemini.ptt-started"
-GRACE=2
+CHORD_STARTED="/tmp/xhisper-gemini.chord-started"
 
-if [ -e "$PTT_STARTED" ]; then
-  started=$(cat "$PTT_STARTED" 2>/dev/null)
-  age=$(awk -v s="${started:-0}" -v n="$(date +%s.%N)" 'BEGIN { printf "%d", (n - s) * 1000 }')
-  if [ "$age" -lt $((GRACE * 1000)) ]; then
-    echo "DEBUG: xhisper-altspace: recording already started by Alt hold (${age}ms ago), keeping it" >> /tmp/xhisper-gemini.log
+recording() { pgrep -f "pw-record.*$RECORDING" > /dev/null; }
+
+if recording; then
+  if [ -f "$PTT_STARTED" ]; then
+    started=$(cat "$PTT_STARTED" 2>/dev/null || echo 0)
+    age=$(awk -v s="${started:-0}" -v n="$(date +%s.%N)" 'BEGIN { printf "%d", (n - s) * 1000 }')
+    rm -f "$PTT_STARTED"
+    date +%s.%N > "$CHORD_STARTED"
+    echo "DEBUG: xhisper-altspace: converted Alt-hold recording to toggle (started ${age}ms ago)" >> "$LOGFILE"
     exit 0
   fi
+  exec xhisper-gemini
 fi
+
+rm -f "$PTT_STARTED"
+date +%s.%N > "$CHORD_STARTED"
 exec xhisper-gemini
