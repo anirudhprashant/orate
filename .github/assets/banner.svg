@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-label="TuxSpeak: dictate anywhere on Linux">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-label="Orate: dictate anywhere on Linux">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#12100D"/><stop offset="1" stop-color="#1C1915"/></linearGradient>
   <linearGradient id="w" x1="0" x2="1"><stop offset="0" stop-color="#10B981" stop-opacity=".15"/><stop offset=".6" stop-color="#10B981"/><stop offset="1" stop-color="#34D399"/></linearGradient></defs>
   <rect width="1280" height="420" rx="24" fill="url(#g)"/>
-  <text x="80" y="160" font-family="'Instrument Serif', Georgia, serif" font-size="100" fill="#FAF9F5" letter-spacing="-1">Tux<tspan font-style="italic" fill="#34D399">Speak</tspan></text>
+  <text x="80" y="160" font-family="'Instrument Serif', Georgia, serif" font-size="100" fill="#FAF9F5" letter-spacing="-1">Or<tspan font-style="italic" fill="#34D399">ate</tspan></text>
   <text x="84" y="212" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="27" fill="#BDB6AA">Talk. It types. Anywhere on Linux.</text>
   <!-- keycap -->
   <g transform="translate(84 262)" font-family="'JetBrains Mono', Menlo, monospace" font-size="17">

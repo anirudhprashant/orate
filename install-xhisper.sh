@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-echo "=== TuxSpeak - One-Click Installer ==="
+echo "=== Orate - One-Click Installer ==="
 echo ""
 
 # Check dependencies (command names, not package names)
@@ -128,7 +128,7 @@ nohup xhispertoold &>/dev/null &
 
 echo ""
 echo "============================================"
-echo "  TuxSpeak installed successfully!"
+echo "  Orate installed successfully!"
 echo "============================================"
 echo ""
 echo "API keys: Configured (Groq + Gemini)"

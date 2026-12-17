@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
-  tuxspeak.ps1 - Windows port of TuxSpeak: record -> Groq Whisper -> polish -> type.
+  orate.ps1 - Windows port of Orate: record -> Groq Whisper -> polish -> type.
   Toggle: run once to start recording, again to stop and type the result.
 
   Parameters (none = toggle):
@@ -22,16 +22,16 @@ param(
 
 $Dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ErrorActionPreference = 'Continue'   # ffmpeg/schtasks write to stderr on purpose
-$Work = Join-Path $env:TEMP 'tuxspeak'
+$Work = Join-Path $env:TEMP 'orate'
 New-Item -ItemType Directory -Force -Path $Work | Out-Null
 $Wav = Join-Path $Work 'recording.wav'
 $PidFile = Join-Path $Work 'recording.pid'
 $StopReq = Join-Path $Work 'stop.request'
 $MarkerActive = Join-Path $Work 'marker.active'
 $MarkerCount = Join-Path $Work 'marker.count'
-$Log = Join-Path $Work 'tuxspeak.log'
+$Log = Join-Path $Work 'orate.log'
 $HistoryFile = Join-Path $Dir 'history.txt'
-$Typer = Join-Path $Dir 'tuxspeak-type.exe'
+$Typer = Join-Path $Dir 'orate-type.exe'
 $CfgFile = Join-Path $Dir 'config.json'
 $EnvFile = Join-Path $env:USERPROFILE '.env'
 $Marker = '(recording...)'

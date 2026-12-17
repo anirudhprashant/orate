@@ -1,4 +1,4 @@
-// tuxspeak-type.exe - types text at the cursor on Windows (SendInput).
+// orate-type.exe - types text at the cursor on Windows (SendInput).
 // ASCII goes as real key events (US QWERTY, like the Linux xhispertool);
 // anything else goes through the clipboard and Ctrl+V.
 // Modes:
@@ -249,12 +249,12 @@ static class TuxType {
             }
             return 0;
         } catch (Exception e) {
-            Console.Error.WriteLine("tuxspeak-type: " + e.Message);
+            Console.Error.WriteLine("orate-type: " + e.Message);
             return 1;
         }
     }
 
     static string usage() {
-        return "Usage: tuxspeak-type (type <text>|type --b64 <b64> [d1] [d2]|type-paced <b64> <ms> <count> <active>|backspace [n]|paste)";
+        return "Usage: orate-type (type <text>|type --b64 <b64> [d1] [d2]|type-paced <b64> <ms> <count> <active>|backspace [n]|paste)";
     }
 }

@@ -1,5 +1,5 @@
 ﻿<#
-  install.ps1 - TuxSpeak Windows installer.
+  install.ps1 - Orate Windows installer.
   Copies the scripts, compiles the typer and hotkey daemons, stores API keys,
   picks the microphone, and registers the hotkey daemon at logon.
 
@@ -22,7 +22,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$dir = Join-Path $env:LOCALAPPDATA 'TuxSpeak'
+$dir = Join-Path $env:LOCALAPPDATA 'Orate'
 $utf8 = New-Object Text.UTF8Encoding($false)
 
 function Fail([string]$msg) { Write-Host "ERROR: $msg" -ForegroundColor Red; exit 1 }
@@ -55,14 +55,14 @@ Write-Host '  ffmpeg, curl, csc OK'
 
 Write-Host "Installing to $dir ..."
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
-if ($here -ne $dir) { Copy-Item (Join-Path $here 'tuxspeak.ps1') $dir -Force }
+if ($here -ne $dir) { Copy-Item (Join-Path $here 'orate.ps1') $dir -Force }
 
-Write-Host 'Compiling tuxspeak-type.exe...'
-& $csc /nologo /target:exe /out:"$dir\tuxspeak-type.exe" (Join-Path $here 'type.cs')
+Write-Host 'Compiling orate-type.exe...'
+& $csc /nologo /target:exe /out:"$dir\orate-type.exe" (Join-Path $here 'type.cs')
 if ($LASTEXITCODE -ne 0) { Fail 'type.cs failed to compile' }
 
-Write-Host 'Compiling tuxspeak-hotkey.exe...'
-& $csc /nologo /target:winexe /out:"$dir\tuxspeak-hotkey.exe" (Join-Path $here 'hotkey.cs')
+Write-Host 'Compiling orate-hotkey.exe...'
+& $csc /nologo /target:winexe /out:"$dir\orate-hotkey.exe" (Join-Path $here 'hotkey.cs')
 if ($LASTEXITCODE -ne 0) { Fail 'hotkey.cs failed to compile' }
 
 # ---- API keys ---------------------------------------------------------------
@@ -132,10 +132,10 @@ Write-Host "  Config: $(Join-Path $dir 'config.json')"
 
 # ---- hotkey daemon at logon -------------------------------------------------
 
-$exe = Join-Path $dir 'tuxspeak-hotkey.exe'
+$exe = Join-Path $dir 'orate-hotkey.exe'
 $taskOk = $false
 if (-not $NoStartup) {
-    $taskName = 'TuxSpeak'
+    $taskName = 'Orate'
     $tr = '"' + $exe + '" "' + $Hotkey + '"'
     $out = Invoke-Native 'schtasks' @('/Create', '/F', '/TN', $taskName, '/TR', $tr, '/SC', 'ONLOGON', '/RU', $env:USERNAME)
     if ($LASTEXITCODE -eq 0) {
@@ -143,7 +143,7 @@ if (-not $NoStartup) {
         Write-Host "  Logon task '$taskName' created"
     } else {
         Write-Host "  Scheduled task failed ($($out.Trim())) - using Startup shortcut" -ForegroundColor Yellow
-        $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'TuxSpeak.lnk'
+        $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Orate.lnk'
         $w = New-Object -ComObject WScript.Shell
         $s = $w.CreateShortcut($lnk)
         $s.TargetPath = $exe
@@ -158,7 +158,7 @@ if (-not $NoStartup) {
 if (-not $NoStart) {
     $started = $false
     if ($taskOk) {
-        $run = Invoke-Native 'schtasks' @('/Run', '/TN', 'TuxSpeak')
+        $run = Invoke-Native 'schtasks' @('/Run', '/TN', 'Orate')
         if ($LASTEXITCODE -eq 0) { $started = $true }
     }
     if (-not $started) {
@@ -171,7 +171,7 @@ if (-not $NoStart) {
         $hotkeyPid = $null
         for ($i = 0; $i -lt 30 -and -not $hotkeyPid; $i++) {
             Start-Sleep -Milliseconds 200
-            $hotkeyPid = Get-Process tuxspeak-hotkey -ErrorAction SilentlyContinue | Select-Object -First 1
+            $hotkeyPid = Get-Process orate-hotkey -ErrorAction SilentlyContinue | Select-Object -First 1
         }
         if ($hotkeyPid) {
             $exp = Get-Process explorer -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -182,7 +182,7 @@ if (-not $NoStart) {
                 if ($exp) { Write-Host "  Your desktop is session $($exp.SessionId) - it will attach at next logon" -ForegroundColor Yellow }
             }
         } else {
-            Write-Host '  Hotkey daemon did not start - check %TEMP%\tuxspeak\hotkey.log' -ForegroundColor Yellow
+            Write-Host '  Hotkey daemon did not start - check %TEMP%\orate\hotkey.log' -ForegroundColor Yellow
         }
     } else {
         Write-Host '  Could not start the hotkey daemon now - it starts at next logon' -ForegroundColor Yellow
@@ -190,9 +190,9 @@ if (-not $NoStart) {
 }
 
 Write-Host ''
-Write-Host 'TuxSpeak installed.' -ForegroundColor Green
+Write-Host 'Orate installed.' -ForegroundColor Green
 Write-Host 'Press ' -NoNewline
 Write-Host $Hotkey -ForegroundColor Cyan -NoNewline
 Write-Host ', speak, press it again. Text lands at your cursor.'
 Write-Host "Files: $dir"
-Write-Host "Log:   $env:TEMP\tuxspeak\tuxspeak.log"
+Write-Host "Log:   $env:TEMP\orate\orate.log"

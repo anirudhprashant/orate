@@ -1,12 +1,12 @@
 <p align="center">
-  <img src=".github/assets/banner.png" alt="TuxSpeak: talk, it types, anywhere on Linux" width="100%">
+  <img src=".github/assets/banner.png" alt="Orate: talk, it types, anywhere on Linux" width="100%">
 </p>
 
 <p align="center">
   <img alt="Linux" src="https://img.shields.io/badge/linux-X11%20%2B%20Wayland-10B981?style=flat-square&labelColor=12100D&logo=linux&logoColor=white">
   <img alt="Free APIs" src="https://img.shields.io/badge/API%20cost-%240%20free%20tiers-10B981?style=flat-square&labelColor=12100D">
   <a href="LICENSE"><img alt="GPL 3.0" src="https://img.shields.io/badge/license-GPL%203.0-2E2922?style=flat-square&labelColor=12100D"></a>
-  <a href="https://tuxspeak.barestack.org"><img alt="Website" src="https://img.shields.io/badge/site-tuxspeak.barestack.org-2E2922?style=flat-square&labelColor=12100D"></a>
+  <a href="https://orate.barestack.org"><img alt="Website" src="https://img.shields.io/badge/site-orate.barestack.org-2E2922?style=flat-square&labelColor=12100D"></a>
 </p>
 
 <p align="center">
@@ -20,8 +20,8 @@
 ## Install
 
 ```bash
-git clone https://github.com/anirudhprashant/tuxspeak.git
-cd tuxspeak && ./install-xhisper.sh
+git clone https://github.com/anirudhprashant/orate.git
+cd orate && ./install-xhisper.sh
 ```
 
 The installer handles dependencies (`pacman` on Arch and derivatives, `apt` on Debian and Ubuntu), asks for two free API keys, builds the typing daemon
@@ -41,8 +41,8 @@ You need Linux with PipeWire and two free keys, no card required:
 Paste this into Claude Code, Codex or any coding agent:
 
 ```
-Install TuxSpeak on my Linux machine:
-1. Clone https://github.com/anirudhprashant/tuxspeak.git and read its README.
+Install Orate on my Linux machine:
+1. Clone https://github.com/anirudhprashant/orate.git and read its README.
 2. Run ./install-xhisper.sh. It asks for my Groq and Gemini keys
    (free: console.groq.com/keys and aistudio.google.com/apikey).
 3. Bind Alt+Space to xhisper-gemini for my desktop. On GNOME, free the key first:
@@ -83,7 +83,7 @@ and no compositor integration.
 ```bash
 gsettings set org.gnome.desktop.wm.keybindings activate-window-menu "[]"
 # Settings → Keyboard → Custom Shortcuts → +
-#   Name: TuxSpeak   Command: ~/.local/bin/xhisper-gemini   Shortcut: Alt+Space
+#   Name: Orate   Command: ~/.local/bin/xhisper-gemini   Shortcut: Alt+Space
 ```
 
 **KDE**: System Settings → Shortcuts → Custom Shortcuts → New → Global Shortcut → Command, then `~/.local/bin/xhisper-gemini` on <kbd>Alt</kbd>+<kbd>Space</kbd>.
@@ -169,14 +169,14 @@ hotkey daemon, records with ffmpeg, and otherwise behaves like the Linux tool.
 ## Privacy
 
 Audio is recorded locally and sent only to Groq for transcription. Only the resulting text
-goes to Gemini. Nothing else leaves your machine, and there is no TuxSpeak server.
+goes to Gemini. Nothing else leaves your machine, and there is no Orate server.
 
 ## Credits and licence
 
 Built on [**xhisper**](https://github.com/imaginalnika/xhisper) by Nika, the C daemon and
-original dictation tool (MIT). TuxSpeak adds the AI polishing pipeline, history, GUI and
+original dictation tool (MIT). Orate adds the AI polishing pipeline, history, GUI and
 installer, licensed **GPL 3.0**. The `xhisper-src/` core stays MIT. See [LICENSE](LICENSE).
 
 ---
 
-<p align="center"><sub>made by <a href="https://github.com/anirudhprashant">Anirudh Prashant</a> · <a href="https://tuxspeak.barestack.org">tuxspeak.barestack.org</a></sub></p>
+<p align="center"><sub>made by <a href="https://github.com/anirudhprashant">Anirudh Prashant</a> · <a href="https://orate.barestack.org">orate.barestack.org</a></sub></p>

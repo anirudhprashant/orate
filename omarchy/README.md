@@ -1,6 +1,6 @@
 # Omarchy extras
 
-Optional, Omarchy-only: a top-bar button for TuxSpeak and a themed popup for the
+Optional, Omarchy-only: a top-bar button for Orate and a themed popup for the
 last dictation and history. Nothing here is needed for dictation itself.
 
 - `xhisper` — bar module output: status icon (idle / dictating / transcribing).
@@ -41,7 +41,7 @@ Open/close the last-dictation popup with Super+I. Add to `~/.config/hypr/binding
 is "Universal cut"):
 
 ```lua
-o.bind("SUPER + I", "TuxSpeak last dictation", "/home/YOU/.config/omarchy/bar/scripts/xhisper-last")
+o.bind("SUPER + I", "Orate last dictation", "/home/YOU/.config/omarchy/bar/scripts/xhisper-last")
 ```
 
 ## No fade-in (optional)

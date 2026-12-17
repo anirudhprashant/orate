@@ -1,9 +1,9 @@
-// tuxspeak-hotkey.exe - global hotkey daemon for TuxSpeak on Windows.
+// orate-hotkey.exe - global hotkey daemon for Orate on Windows.
 // Registers the dictation chord (default Alt+Space) with RegisterHotKey and
-// launches tuxspeak.ps1 -Toggle hidden in the logon session on each press.
-// Usage: tuxspeak-hotkey.exe ["<combo>" ["<script>"]]
+// launches orate.ps1 -Toggle hidden in the logon session on each press.
+// Usage: orate-hotkey.exe ["<combo>" ["<script>"]]
 //   combo:  e.g. Alt+Space, Ctrl+Shift+D, F9   (default Alt+Space)
-//   script: path to tuxspeak.ps1               (default: next to this exe)
+//   script: path to orate.ps1               (default: next to this exe)
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -49,14 +49,14 @@ static class Hotkey {
     static readonly IntPtr HWND_MESSAGE = new IntPtr(-3);
 
     static bool created;
-    static readonly Mutex mutex = new Mutex(true, "Local\\TuxSpeakHotkey", out created);
+    static readonly Mutex mutex = new Mutex(true, "Local\\OrateHotkey", out created);
     static string scriptPath;
     static string tempDir, typerPath, pidFile, markerActive, markerCount;
     static long startStamp;   // ticks of the last start request (debounce)
 
     static void Log(string s) {
         try {
-            string dir = Path.Combine(Path.GetTempPath(), "tuxspeak");
+            string dir = Path.Combine(Path.GetTempPath(), "orate");
             Directory.CreateDirectory(dir);
             File.AppendAllText(Path.Combine(dir, "hotkey.log"),
                 DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + s + Environment.NewLine);
@@ -95,7 +95,7 @@ static class Hotkey {
 
     // Fast start: the daemon is already running, so the marker state can be
     // written at keypress and the marker typed as soon as the chord releases,
-    // while tuxspeak.ps1 (PowerShell cold start + ffmpeg device open) comes up
+    // while orate.ps1 (PowerShell cold start + ffmpeg device open) comes up
     // in parallel. The script sees marker.active and skips its own setup.
     static void DoStart() {
         try {
@@ -113,7 +113,7 @@ static class Hotkey {
                 Thread.Sleep(10);
             }
             try {
-                // Keep in sync with $Marker in tuxspeak.ps1.
+                // Keep in sync with $Marker in orate.ps1.
                 string b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes("(recording...)"));
                 ProcessStartInfo psi = new ProcessStartInfo();
                 psi.FileName = typerPath;
@@ -176,9 +176,9 @@ static class Hotkey {
         if (!created) return 0; // another instance is running
 
         string dir = Path.GetDirectoryName(Assembly.GetEntryAssembly().Location);
-        scriptPath = Path.Combine(dir, "tuxspeak.ps1");
-        typerPath = Path.Combine(dir, "tuxspeak-type.exe");
-        tempDir = Path.Combine(Path.GetTempPath(), "tuxspeak");
+        scriptPath = Path.Combine(dir, "orate.ps1");
+        typerPath = Path.Combine(dir, "orate-type.exe");
+        tempDir = Path.Combine(Path.GetTempPath(), "orate");
         pidFile = Path.Combine(tempDir, "recording.pid");
         markerActive = Path.Combine(tempDir, "marker.active");
         markerCount = Path.Combine(tempDir, "marker.count");
@@ -206,7 +206,7 @@ static class Hotkey {
         if (vk == 0) { Log("no key in hotkey '" + combo + "'"); return 1; }
         if (!File.Exists(scriptPath)) { Log("script not found: " + scriptPath); return 1; }
 
-        IntPtr hwnd = CreateWindowEx(0, "STATIC", "tuxspeak-hotkey",
+        IntPtr hwnd = CreateWindowEx(0, "STATIC", "orate-hotkey",
             0, 0, 0, 0, 0, HWND_MESSAGE, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
         if (hwnd == IntPtr.Zero) { Log("CreateWindowEx failed"); return 1; }
 
