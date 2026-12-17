@@ -44,6 +44,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # Copy scripts
 echo "Installing scripts..."
 cp "$SCRIPT_DIR/scripts/xhisper-gemini" ~/.local/bin/
+cp "$SCRIPT_DIR/scripts/xhisper-indicator" ~/.local/bin/
 cp "$SCRIPT_DIR/scripts/xhisper-gui" ~/.local/bin/
 cp "$SCRIPT_DIR/scripts/xhisper-history" ~/.local/bin/
 cp "$SCRIPT_DIR/scripts/xhisper-last" ~/.local/bin/

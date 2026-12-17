@@ -103,18 +103,35 @@ type_run() {
   for ((i=0; i<${#1}; i++)); do "$XHISPERTOOL" type "${1:$i:1}"; done
 }
 
-# On-screen recording indicator via the Omarchy shell OSD: a red dot that
-# appears instantly (the shell is already running) instead of typing a marker
-# into the focused app.
-show_indicator() {
-  command -v omarchy-shell &> /dev/null || return 0
-  omarchy-shell -q osd show '{"icon":"🔴","message":"Recording","duration":0}'
+# Slim resident recording pill (layer-shell). It watches a FIFO, so showing
+# takes a few milliseconds instead of starting a process. Start it on demand
+# only if the autostart daemon is not running.
+INDICATOR_FIFO="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/xhisper-indicator.fifo"
+INDICATOR_PID_FILE="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/xhisper-indicator.pid"
+INDICATOR_BIN="$HOME/.local/bin/xhisper-indicator"
+
+indicator_alive() {
+  local pid
+  pid=$(cat "$INDICATOR_PID_FILE" 2>/dev/null) || return 1
+  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
 }
 
-hide_indicator() {
-  command -v omarchy-shell &> /dev/null || return 0
-  omarchy-shell -q osd close
+send_indicator() {
+  local cmd="$1"
+  if [ ! -p "$INDICATOR_FIFO" ] || ! indicator_alive; then
+    rm -f "$INDICATOR_FIFO" "$INDICATOR_PID_FILE"
+    [ -x "$INDICATOR_BIN" ] && setsid -f "$INDICATOR_BIN" >/dev/null 2>&1
+    for _ in $(seq 30); do
+      [ -p "$INDICATOR_FIFO" ] && indicator_alive && break
+      sleep 0.01
+    done
+  fi
+  [ -p "$INDICATOR_FIFO" ] && indicator_alive || return 0
+  ( exec 3<>"$INDICATOR_FIFO"; printf '%s\n' "$cmd" >&3 ) 2>/dev/null || true
 }
+
+show_indicator() { send_indicator show; }
+hide_indicator() { send_indicator hide; }
 
 # Type text: runs of printable ASCII go to the daemon in one burst, non-ASCII
 # runs are pasted from the clipboard in one go (fewer clipboard round-trips

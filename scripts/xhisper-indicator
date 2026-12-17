@@ -1,0 +1,221 @@
+#!/usr/bin/python3
+"""xhisper-indicator - slim on-screen recording pill (layer-shell).
+
+Runs as a tiny resident daemon so showing is instant: xhisper-gemini sends
+"show" / "hide" over a Unix datagram socket and this process maps/unmaps a
+24px-tall pill at the bottom center of the screen. No window manager, no
+notifications, no typing into the focused app.
+"""
+import atexit
+import os
+import sys
+import tomllib
+
+# gtk4-layer-shell must be loaded before libwayland-client, hence the re-exec.
+_LS = "/usr/lib/libgtk4-layer-shell.so"
+if _LS not in os.environ.get("LD_PRELOAD", ""):
+    os.environ["LD_PRELOAD"] = (_LS + ":" + os.environ.get("LD_PRELOAD", "")).rstrip(":")
+    os.execv(sys.executable, [sys.executable] + sys.argv)
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+gi.require_version("Gtk4LayerShell", "1.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell as LS  # noqa: E402
+
+FIFO_NAME = "xhisper-indicator.fifo"
+PID_NAME = "xhisper-indicator.pid"
+WINDOW_W = 104
+WINDOW_H = 26
+BOTTOM_MARGIN = 10
+
+
+def fifo_path():
+    return os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/run/user/1000", FIFO_NAME)
+
+
+def pid_path():
+    return os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/run/user/1000", PID_NAME)
+
+
+def daemon_alive():
+    try:
+        with open(pid_path()) as f:
+            os.kill(int(f.read().strip()), 0)
+        return True
+    except Exception:
+        return False
+
+
+def theme():
+    base = {"background": "#1a1b26", "muted": "#414868",
+            "bright_foreground": "#c0caf5", "red": "#ff3b30"}
+    for d in ("~/.local/state/omarchy/current/theme", "~/.config/omarchy/current/theme"):
+        p = os.path.join(os.path.expanduser(d), "colors.toml")
+        if os.path.isfile(p):
+            try:
+                with open(p, "rb") as f:
+                    base.update({k: v for k, v in tomllib.load(f).items() if isinstance(v, str)})
+            except Exception:
+                pass
+            break
+    return base
+
+
+def rgba(hex_color, alpha):
+    try:
+        h = hex_color.lstrip("#")
+        r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    except Exception:
+        r, g, b = 0, 0, 8
+    return f"rgba({r}, {g}, {b}, {alpha})"
+
+
+def css(c):
+    dot = c.get("bright_red") or c.get("red") or "#ff3b30"
+    return f"""
+window.ind {{ background: transparent; }}
+.pill {{
+  background: {rgba(c['background'], 0.94)};
+  border: 1px solid {rgba(c['muted'], 0.42)};
+  border-radius: 999px;
+  padding: 4px 10px 4px 9px;
+}}
+.dot {{
+  background: {dot};
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px {rgba(dot, 0.20)};
+}}
+.label {{
+  color: {rgba(c['bright_foreground'], 0.90)};
+  font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 600;
+}}
+"""
+
+
+class IndicatorApp(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="com.xhisper.indicator",
+                         flags=Gio.ApplicationFlags.NON_UNIQUE)
+        self.win = None
+        self.fifo_fd = None
+
+    def do_activate(self):
+        self.hold()
+        c = theme()
+        prov = Gtk.CssProvider()
+        prov.load_from_string(css(c))
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_USER
+        )
+
+        self.win = Gtk.ApplicationWindow(application=self, title="xhisper indicator")
+        self.win.add_css_class("ind")
+        self.win.set_decorated(False)
+        self.win.set_resizable(False)
+        self.win.set_can_focus(False)
+        self.win.set_default_size(WINDOW_W, WINDOW_H)
+        LS.init_for_window(self.win)
+        LS.set_namespace(self.win, "xhisper-indicator")
+        LS.set_layer(self.win, LS.Layer.OVERLAY)
+        LS.set_anchor(self.win, LS.Edge.BOTTOM, True)
+        LS.set_anchor(self.win, LS.Edge.LEFT, True)
+        LS.set_exclusive_zone(self.win, -1)
+        LS.set_keyboard_mode(self.win, LS.KeyboardMode.NONE)
+
+        display = Gdk.Display.get_default()
+        monitors = display.get_monitors()
+        mon = monitors.get_item(0) if monitors.get_n_items() else None
+        width = mon.get_geometry().width if mon else 1200
+        LS.set_margin(self.win, LS.Edge.LEFT, max(0, (width - WINDOW_W) // 2))
+        LS.set_margin(self.win, LS.Edge.BOTTOM, BOTTOM_MARGIN)
+
+        pill = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        pill.add_css_class("pill")
+        pill.set_halign(Gtk.Align.CENTER)
+        pill.set_valign(Gtk.Align.CENTER)
+        dot = Gtk.Box()
+        dot.add_css_class("dot")
+        dot.set_size_request(7, 7)
+        dot.set_valign(Gtk.Align.CENTER)
+        label = Gtk.Label(label="Recording")
+        label.add_css_class("label")
+        label.set_valign(Gtk.Align.CENTER)
+        pill.append(dot)
+        pill.append(label)
+        self.win.set_child(pill)
+
+        self.setup_fifo()
+
+    def setup_fifo(self):
+        path = fifo_path()
+        try:
+            if os.path.exists(path):
+                os.unlink(path)
+            os.mkfifo(path, 0o600)
+            # Keep both ends open (O_RDWR) so shell writers never block or
+            # see SIGPIPE when no reader is attached yet.
+            fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+            self.fifo_fd = fd
+            with open(pid_path(), "w") as f:
+                f.write(str(os.getpid()))
+            os.chmod(pid_path(), 0o600)
+            GLib.io_add_watch(fd, GLib.IOCondition.IN, self.on_fifo)
+        except OSError as e:
+            print(f"xhisper-indicator: fifo setup failed: {e}", file=sys.stderr)
+            self.release()
+            self.quit()
+
+    def on_fifo(self, fd, condition):
+        try:
+            data = os.read(fd, 256)
+        except OSError:
+            return True
+        for line in data.splitlines():
+            cmd = line.strip()
+            if cmd == b"show":
+                self.show_pill()
+            elif cmd == b"hide":
+                self.hide_pill()
+            elif cmd == b"quit":
+                self.hide_pill()
+                self.release()
+                self.quit()
+                return False
+        return True
+
+    def show_pill(self):
+        if self.win is not None:
+            self.win.present()
+
+    def hide_pill(self):
+        if self.win is not None:
+            self.win.set_visible(False)
+
+
+def cleanup():
+    for path in (fifo_path(), pid_path()):
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
+def main():
+    if os.path.exists(fifo_path()) and daemon_alive():
+        return 0
+    try:
+        os.makedirs(os.path.dirname(fifo_path()), exist_ok=True)
+    except OSError:
+        pass
+    atexit.register(cleanup)
+    app = IndicatorApp()
+    app.run(None)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
